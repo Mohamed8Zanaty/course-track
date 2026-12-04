@@ -134,30 +134,75 @@ def show(ref: str):
     conn.close()
     console.print(table)
 
+def _parse_positions(specs: list[str]) -> list[int]:
+    """Turn ['1-3', '7'] into [1, 2, 3, 7]. Sorted, no duplicates."""
+    positions: list[int] = []
+    for spec in specs:
+        spec = spec.strip()
+        if "-" in spec:
+            parts = spec.split("-", 1)
+            try:
+                start = int(parts[0])
+                end = int(parts[1])
+            except ValueError:
+                raise typer.BadParameter(f"Invalid range: {spec} (use like 1-5)")
+            if start < 1 or end < start:
+                raise typer.BadParameter(f"Invalid range: {spec} (use like 1-5)")
+            positions.extend(range(start, end + 1))
+        else:
+            try:
+                pos = int(spec)
+            except ValueError:
+                raise typer.BadParameter(f"Invalid video number: {spec}")
+            if pos < 1:
+                raise typer.BadParameter(f"Invalid video number: {spec}")
+            positions.append(pos)
+    return sorted(set(positions))
 
 @app.command()
-def done(position: int, ref: str = typer.Argument("1")):
-    """Mark a video as watched, by its number. Defaults to playlist 1."""
+def done(
+    specs: list[str] = typer.Argument(..., help="Video numbers, e.g. 1 2 3 or 1-5"),
+    ref: str = typer.Option("1", "--ref", help="Playlist number or ID"),
+):
+    """Mark videos as watched. Examples: ct done 1 2 3 / ct done 1-5"""
     conn = db.connect()
     playlist = _resolve(conn, ref)
-    if db.set_watched(conn, playlist.id, position, True):
-        video = db.get_video_by_position(conn, playlist.id, position)
-        console.print(f"[green]Done:[/green] #{position} {video.title if video else ''}")
-    else:
-        console.print(f"[red]No video #{position} in {playlist.title}[/red]")
+    positions = _parse_positions(specs)
+    marked: list[int] = []
+    missing: list[int] = []
+    for position in positions:
+        if db.set_watched(conn, playlist.id, position, True):
+            marked.append(position)
+        else:
+            missing.append(position)
+    if marked:
+        console.print(f"[green]Done:[/green] {', '.join(str(p) for p in marked)}")
+    if missing:
+        console.print(f"[red]No video:[/red] {', '.join(str(p) for p in missing)}")
         raise typer.Exit(1)
     conn.close()
 
 
 @app.command()
-def undone(position: int, ref: str = typer.Argument("1")):
-    """Mark a video as not watched, by its number."""
+def undone(
+    specs: list[str] = typer.Argument(..., help="Video numbers, e.g. 1 2 3 or 1-5"),
+    ref: str = typer.Option("1", "--ref", help="Playlist number or ID"),
+):
+    """Mark videos as not watched. Examples: ct undone 1 2 3 / ct undone 1-5"""
     conn = db.connect()
     playlist = _resolve(conn, ref)
-    if db.set_watched(conn, playlist.id, position, False):
-        console.print(f"[yellow]Undone:[/yellow] video #{position}")
-    else:
-        console.print(f"[red]No video #{position} in {playlist.title}[/red]")
+    positions = _parse_positions(specs)
+    marked: list[int] = []
+    missing: list[int] = []
+    for position in positions:
+        if db.set_watched(conn, playlist.id, position, False):
+            marked.append(position)
+        else:
+            missing.append(position)
+    if marked:
+        console.print(f"[yellow]Undone:[/yellow] {', '.join(str(p) for p in marked)}")
+    if missing:
+        console.print(f"[red]No video:[/red] {', '.join(str(p) for p in missing)}")
         raise typer.Exit(1)
     conn.close()
 
