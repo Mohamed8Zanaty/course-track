@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+tracker.db
+credentials.json
+token.json
+.env
+.pytest_cache/
+*.egg-info/
+build/
+dist/
