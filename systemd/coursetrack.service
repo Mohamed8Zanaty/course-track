@@ -1,0 +1,11 @@
+[Unit]
+Description=coursetrack local server for the browser extension
+After=network.target
+
+[Service]
+ExecStart=%h/.local/bin/ct serve
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

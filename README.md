@@ -236,3 +236,15 @@ restart. This is normal for development.
   needed for that browser.
 - The server allows extension origins `chrome-extension://` and
   `moz-extension://`, plus `http://127.0.0.1:8765` and `http://localhost:8765`.
+
+### Autostart (systemd, Linux)
+
+To start the server automatically on login, instead of running
+`ct serve` in a terminal:
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp systemd/coursetrack.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now coursetrack
+curl http://127.0.0.1:8765/
