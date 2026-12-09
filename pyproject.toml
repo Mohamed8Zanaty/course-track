@@ -11,6 +11,8 @@ dependencies = [
     "typer>=0.9",
     "rich>=13.0",
     "yt-dlp>=2024.0",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
 ]
 
 [project.scripts]

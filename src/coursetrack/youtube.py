@@ -80,6 +80,15 @@ def fetch_playlist(url: str) -> dict:
 
 
 def fetch_playlist_videos(url: str) -> list[dict]:
-    """Return every video in a playlist, in order."""
     _meta, videos = fetch_playlist_data(url)
     return videos
+
+def fetch_single_video(url: str) -> dict:
+    with YoutubeDL(_YTDL_OPTS) as ydl:
+        info = ydl.extract_info(url, download=False)
+    return {
+        "id": info.get("id", ""),
+        "title": info.get("title", ""),
+        "duration_seconds": int(info.get("duration") or 0),
+        "channel_title": info.get("uploader", "") or info.get("channel", ""),
+    }

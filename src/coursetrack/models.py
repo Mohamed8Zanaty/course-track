@@ -8,6 +8,7 @@ class Playlist:
     channel_title: str = ""
     total_videos: int = 0
     total_seconds: int = 0
+    kind: str = "playlist"
 
 @dataclass
 class Video:

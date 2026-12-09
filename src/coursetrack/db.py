@@ -1,10 +1,3 @@
-"""SQLite storage. One file, tracker.db, two tables.
-
-playlists: id (YouTube playlist ID), title, url, channel_title
-videos:    id (YouTube video ID), playlist_id, position, title,
-           duration_seconds, is_watched, watched_at
-"""
-
 import sqlite3
 from pathlib import Path
 from datetime import datetime, timezone
@@ -17,7 +10,8 @@ CREATE TABLE IF NOT EXISTS playlists (
     id TEXT PRIMARY KEY,
     title TEXT NOT NULL,
     url TEXT NOT NULL,
-    channel_title TEXT NOT NULL DEFAULT ''
+    channel_title TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL DEFAULT 'playlist'
 );
 CREATE TABLE IF NOT EXISTS videos (
     id TEXT NOT NULL,
@@ -25,6 +19,7 @@ CREATE TABLE IF NOT EXISTS videos (
     position INTEGER NOT NULL,
     title TEXT NOT NULL,
     duration_seconds INTEGER NOT NULL DEFAULT 0,
+    watched_seconds INTEGER NOT NULL DEFAULT 0,
     is_watched INTEGER NOT NULL DEFAULT 0,
     watched_at TEXT,
     PRIMARY KEY (id, playlist_id),
@@ -40,6 +35,18 @@ def connect(path=config.DB_PATH):
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA)
+    columns = [r[1] for r in conn.execute("PRAGMA table_info(videos)")]
+    if "watched_seconds" not in columns:
+        conn.execute(
+            "ALTER TABLE videos ADD COLUMN watched_seconds INTEGER NOT NULL DEFAULT 0"
+        )
+        conn.commit()
+    columns = [r[1] for r in conn.execute("PRAGMA table_info(playlists)")]
+    if "kind" not in columns:
+        conn.execute(
+            "ALTER TABLE playlists ADD COLUMN kind TEXT NOT NULL DEFAULT 'playlist'"
+        )
+        conn.commit()
     return conn
 
 def _row_to_playlist(row) -> Playlist:
@@ -48,6 +55,7 @@ def _row_to_playlist(row) -> Playlist:
         title=row["title"],
         url=row["url"],
         channel_title=row["channel_title"],
+        kind=row["kind"],
     )
 
 def _row_to_video(row) -> Video:
@@ -63,9 +71,9 @@ def _row_to_video(row) -> Video:
 
 def upsert_playlist(conn, playlist: Playlist, videos: list[dict]) -> None:
     conn.execute(
-        "INSERT OR REPLACE INTO playlists (id, title, url, channel_title)"
-        " VALUES (?, ?, ?, ?)",
-        (playlist.id, playlist.title, playlist.url, playlist.channel_title),
+        "INSERT OR REPLACE INTO playlists (id, title, url, channel_title, kind)"
+        " VALUES (?, ?, ?, ?, ?)",
+        (playlist.id, playlist.title, playlist.url, playlist.channel_title, playlist.kind),
     )
     for video in videos:
         conn.execute(

@@ -230,7 +230,6 @@ def sync(ref: str = typer.Argument("1")):
 
 @app.command()
 def remove(ref: str):
-    """Stop tracking a playlist (deletes its local data)."""
     conn = db.connect()
     playlist = _resolve(conn, ref)
     if not typer.confirm(f"Remove '{playlist.title}' from tracking?"):
@@ -241,6 +240,13 @@ def remove(ref: str):
     conn.close()
     console.print(f"[yellow]Removed:[/yellow] {playlist.title}")
 
+@app.command()
+def serve(host: str = "127.0.0.1", port: int = 8765):
+    import uvicorn
+    from .server import app as fastapi_app
+    console.print(f"[green]coursetrack server running on http://{host}:{port}[/green]")
+    console.print("Press Ctrl+C to stop.")
+    uvicorn.run(fastapi_app, host=host, port=port)
 
 if __name__ == "__main__":
     app()
