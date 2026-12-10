@@ -1,7 +1,17 @@
 {
     "manifest_version": 3,
     "name": "coursetrack",
-    "version": "0.1.0",
+    "version": "0.2.1",
+    "browser_specific_settings": {
+        "gecko": {
+            "id": "coursetrack@Mohamed8Zanaty",
+            "strict_min_version": "140.0",
+            "data_collection_permissions": {
+                "required": ["websiteActivity", "websiteContent"]
+            }
+        }
+    },
+
     "description": "Track your YouTube course progress automatically — no API key needed.",
     "permissions": [
         "storage",

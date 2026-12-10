@@ -26,12 +26,27 @@ async function loadStatus() {
       return;
     }
 
-    statusEl.innerHTML =
-      `<strong>${data.video_title}</strong><br>` +
-      `Playlist: ${data.playlist_title}<br>` +
-      `Watched: ${data.watched_seconds}s / ${data.duration_seconds}s<br>` +
-      `Progress: ${data.watched_count}/${data.total_count} videos (${data.count_percent}%)<br>` +
-      `Status: <span class="${data.is_watched ? "done" : "not-done"}">${data.is_watched ? "✓ Done" : "Not done yet"}</span>`;
+    statusEl.textContent = "";
+
+    const titleEl = document.createElement("strong");
+    titleEl.textContent = data.video_title;
+    statusEl.appendChild(titleEl);
+    statusEl.appendChild(document.createElement("br"));
+
+    statusEl.appendChild(document.createTextNode(`Playlist: ${data.playlist_title}`));
+    statusEl.appendChild(document.createElement("br"));
+
+    statusEl.appendChild(document.createTextNode(`Watched: ${data.watched_seconds}s / ${data.duration_seconds}s`));
+    statusEl.appendChild(document.createElement("br"));
+
+    statusEl.appendChild(document.createTextNode(`Progress: ${data.watched_count}/${data.total_count} videos (${data.count_percent}%)`));
+    statusEl.appendChild(document.createElement("br"));
+
+    statusEl.appendChild(document.createTextNode("Status: "));
+    const statusSpan = document.createElement("span");
+    statusSpan.className = data.is_watched ? "done" : "not-done";
+    statusSpan.textContent = data.is_watched ? "✓ Done" : "Not done yet";
+    statusEl.appendChild(statusSpan);
   } catch (err) {
     statusEl.textContent = "Could not reach ct serve. Is it running? (ct serve)";
   }

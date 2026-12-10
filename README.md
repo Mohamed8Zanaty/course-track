@@ -177,6 +177,9 @@ extension/
   content.js    # tracks real watched time on YouTube
   popup.html    # popup UI
   popup.js      # popup status and add buttons
+  README.md     # manual install guide for the extension
+systemd/
+  coursetrack.service # autostart the local server on login (Linux)
 tests/
   test_progress.py
   test_youtube.py
@@ -199,7 +202,11 @@ to fetch playlist metadata.
 Track videos automatically, without `ct done`. The extension watches what you
 actually watch on YouTube and reports it to a local server.
 
-### 1. Start the local server
+### 1. Install `ct` first
+
+The extension does nothing on its own — it needs the local server.
+Install the CLI system-wide first (see Install system-wide above),
+then start the server:
 
 ```bash
 ct serve
@@ -208,19 +215,28 @@ ct serve
 This starts the server on `http://127.0.0.1:8765` only. It never listens on
 `0.0.0.0`, and it only touches your local coursetrack database.
 
-Keep this terminal running while you watch. If the server is down, the
-extension queues playback events and sends them when the server is back.
+Keep this terminal running while you watch, or set up autostart
+(see Autostart below). If the server is down, the extension queues
+playback events and sends them when the server is back.
 
-### 2. Load the extension in Firefox
+### 2. Install the extension (permanent, for any user)
 
-1. Open `about:debugging#/runtime/this-firefox`
-2. Click **Load Temporary Add-on...**
-3. Pick `extension/manifest.json` in this repo
+1. Download the signed `.xpi` file:
+   [coursetrack signed .xpi](https://addons.mozilla.org/firefox/downloads/file/5378434/665294eb6cf84606924d-0.2.1.xpi)
+2. In Firefox, go to `about:addons`
+3. Click the gear icon (top right) → **Install Add-on From File...**
+4. Pick the downloaded `.xpi` file
+5. Click **Add**
 
-Firefox removes temporary add-ons when it closes, so load it again after a
-restart. This is normal for development.
+The extension stays installed after a restart. No temporary add-on,
+no developer mode needed.
 
-### 3. What it does
+The extension is currently distributed as **unlisted** on AMO, so it
+is not searchable on addons.mozilla.org — use the direct download link
+above. To make it public and searchable, change the distribution in
+AMO to listed.
+
+### 4. What it does
 
 - Marks a video done at 90% watched, or when it ends
 - Tracks real watched seconds — ads, pauses, and seeks don't count
@@ -236,6 +252,10 @@ restart. This is normal for development.
   needed for that browser.
 - The server allows extension origins `chrome-extension://` and
   `moz-extension://`, plus `http://127.0.0.1:8765` and `http://localhost:8765`.
+- The extension declares `websiteActivity` and `websiteContent` data
+  collection, because it has to read which YouTube video you are watching
+  and send that to your local server only. No data is sent to any
+  external server.
 
 ### Autostart (systemd, Linux)
 
@@ -248,3 +268,4 @@ cp systemd/coursetrack.service ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now coursetrack
 curl http://127.0.0.1:8765/
+```
