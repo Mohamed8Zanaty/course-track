@@ -71,9 +71,23 @@ def _row_to_video(row) -> Video:
 
 def upsert_playlist(conn, playlist: Playlist, videos: list[dict]) -> None:
     conn.execute(
-        "INSERT OR REPLACE INTO playlists (id, title, url, channel_title, kind)"
-        " VALUES (?, ?, ?, ?, ?)",
-        (playlist.id, playlist.title, playlist.url, playlist.channel_title, playlist.kind),
+        """
+        INSERT INTO playlists
+            (id, title, url, channel_title, kind)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+            title = excluded.title,
+            url = excluded.url,
+            channel_title = excluded.channel_title,
+            kind = excluded.kind
+        """,
+        (
+            playlist.id,
+            playlist.title,
+            playlist.url,
+            playlist.channel_title,
+            playlist.kind,
+        ),
     )
     for video in videos:
         conn.execute(
