@@ -1,0 +1,473 @@
+
+/* Global styles */
+
+QWidget {
+    background-color: #10121A;
+    color: #F4F4FF;
+    font-family: "Noto Sans";
+    font-size: 13px;
+}
+
+/* Sidebar */
+
+QFrame#sidebar {
+    background-color: #171A25;
+    border-right: 1px solid #252938;
+}
+
+QFrame#sidebar QLabel {
+    background-color: transparent;
+}
+
+QLabel#logo {
+    color: #B9A1FF;
+    font-size: 23px;
+    font-weight: bold;
+}
+
+QLabel#sectionLabel {
+    color: #777E94;
+    font-size: 11px;
+    font-weight: bold;
+    padding-left: 10px;
+}
+
+/* Navigation buttons */
+
+QPushButton#navButton {
+    background-color: transparent;
+    color: #969CB1;
+    border: none;
+    border-radius: 8px;
+    text-align: left;
+    padding: 12px 16px;
+    font-weight: 500;
+}
+
+QPushButton#navButton:hover {
+    background-color: #222637;
+    color: #F4F4FF;
+}
+
+QPushButton#navButton:checked {
+    background-color: #30244D;
+    color: #C4B5FD;
+    font-weight: bold;
+}
+
+QPushButton#navButton:focus {
+    border: 1px solid #8B5CF6;
+}
+
+/* Page typography */
+
+QLabel#pageTitle {
+    font-size: 28px;
+    font-weight: bold;
+    color: #F4F4FF;
+}
+
+QLabel#mutedLabel {
+    color: #959BB0;
+    font-size: 12px;
+}
+
+
+/* Dashboard cards */
+
+QFrame#statCard,
+QFrame#courseCard {
+    background-color: #1C2030;
+    border: 1px solid #292E40;
+    border-radius: 12px;
+}
+
+QFrame#statCard QLabel,
+QFrame#courseCard QLabel,
+QFrame#continueCard QLabel {
+    background-color: transparent;
+    border: none;
+}
+
+/* Typography */
+
+QLabel#cardLabel {
+    color: #A7ADBE;
+    font-size: 12px;
+}
+
+QLabel#statValue {
+    font-size: 28px;
+    font-weight: bold;
+}
+
+QLabel#courseTitle {
+    font-size: 16px;
+    font-weight: bold;
+}
+
+QLabel#sectionTitle {
+    font-size: 18px;
+    font-weight: bold;
+}
+
+QLabel#accentLabel {
+    color: #B9A1FF;
+    font-size: 10px;
+    font-weight: bold;
+}
+
+QLabel#courseIcon {
+    font-size: 23px;
+    font-weight: bold;
+}
+
+/* Continue learning card */
+
+QFrame#continueCard {
+    background-color: #25203A;
+    border: 1px solid #453467;
+    border-radius: 12px;
+}
+
+/* Primary buttons */
+
+QPushButton#primaryButton {
+    background-color: #8B5CF6;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 12px 22px;
+    font-weight: bold;
+}
+
+QPushButton#primaryButton:hover {
+    background-color: #7C3AED;
+}
+
+QPushButton#primaryButton:pressed {
+    background-color: #6D28D9;
+}
+
+/* Secondary buttons */
+
+QPushButton#secondaryButton {
+    background-color: #292E40;
+    color: #D5D9E8;
+    border: none;
+    border-radius: 7px;
+    padding: 10px;
+}
+
+QPushButton#secondaryButton:hover {
+    background-color: #373D52;
+}
+
+QPushButton#secondaryButton:pressed {
+    background-color: #222637;
+}
+
+/* Scrollbar */
+
+QScrollArea {
+    border: none;
+}
+
+QScrollBar:vertical {
+    background: transparent;
+    width: 8px;
+    margin: 4px 0;
+}
+
+QScrollBar::handle:vertical {
+    background: #34394B;
+    border-radius: 4px;
+    min-height: 30px;
+}
+
+QScrollBar::handle:vertical:hover {
+    background: #555D75;
+}
+
+QScrollBar::add-line:vertical,
+QScrollBar::sub-line:vertical {
+    height: 0px;
+}
+
+QScrollBar::add-page:vertical,
+QScrollBar::sub-page:vertical {
+    background: transparent;
+}
+
+QLabel#mutedLabel,
+QLabel#cardLabel {
+    color: #B0B6CA;
+    font-size: 13px;
+}
+
+/* Search and sorting */
+
+QLineEdit,
+QComboBox {
+    background-color: #1C2030;
+    color: #F4F4FF;
+    border: 1px solid #34394B;
+    border-radius: 8px;
+    padding: 10px 12px;
+    min-height: 20px;
+    selection-background-color: #8B5CF6;
+}
+
+QLineEdit:focus,
+QComboBox:focus {
+    border: 1px solid #8B5CF6;
+}
+
+QComboBox:hover {
+    background-color: #252A3B;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #1C2030;
+    color: #F4F4FF;
+    border: 1px solid #34394B;
+    selection-background-color: #30244D;
+    selection-color: #C4B5FD;
+    padding: 5px;
+}
+
+/* Filter buttons */
+
+QPushButton#filterButton {
+    background-color: #1C2030;
+    color: #B0B6CA;
+    border: 1px solid #292E40;
+    border-radius: 8px;
+    padding: 9px 16px;
+}
+
+QPushButton#filterButton:hover {
+    background-color: #292E40;
+    color: #F4F4FF;
+}
+
+QPushButton#filterButton:checked {
+    background-color: #30244D;
+    color: #C4B5FD;
+    border: 1px solid #453467;
+}
+
+QPushButton#filterButton:focus {
+    border: 1px solid #8B5CF6;
+}
+
+
+/* Lesson rows */
+
+QFrame#lessonRow {
+    background-color: #1C2030;
+    border: 1px solid #292E40;
+    border-radius: 8px;
+}
+
+QFrame#lessonRow:hover {
+    background-color: #222637;
+}
+
+QFrame#lessonRow[current="true"] {
+    background-color: #25203A;
+    border: 1px solid #453467;
+}
+
+QFrame#lessonRow QLabel,
+QFrame#lessonRow QCheckBox {
+    background-color: transparent;
+    border: none;
+}
+
+QLabel#lessonTitle {
+    font-size: 13px;
+}
+
+/* Watched checkbox */
+
+QCheckBox::indicator {
+    width: 18px;
+    height: 18px;
+}
+
+QCheckBox::indicator:unchecked {
+    background-color: #171A25;
+    border: 1px solid #555D75;
+    border-radius: 5px;
+}
+
+QCheckBox::indicator:unchecked:hover {
+    border: 1px solid #A78BFA;
+}
+
+QCheckBox::indicator:checked {
+    background-color: #34D399;
+    border: 1px solid #34D399;
+    border-radius: 5px;
+    image: none;
+}
+
+QCheckBox::indicator:checked:hover {
+    background-color: #10B981;
+}
+
+/* Video playback button */
+
+QPushButton#playButton {
+    background-color: #292E40;
+    color: #B9A1FF;
+    border: none;
+    border-radius: 7px;
+    font-size: 14px;
+}
+
+QPushButton#playButton:hover {
+    background-color: #453467;
+    color: white;
+}
+
+QPushButton#primaryButton:disabled {
+    background-color: #253D36;
+    color: #34D399;
+}
+
+
+/* Dialogs */
+
+QDialog {
+    background-color: #171A25;
+    color: #F4F4FF;
+}
+
+QDialog QLineEdit {
+    min-height: 26px;
+    padding: 10px 12px;
+}
+
+QDialog QCheckBox {
+    color: #B0B6CA;
+    spacing: 10px;
+}
+
+QDialog QProgressBar {
+    background-color: #34394B;
+    border: none;
+    border-radius: 3px;
+}
+
+QDialog QProgressBar::chunk {
+    background-color: #8B5CF6;
+    border-radius: 3px;
+}
+
+QPushButton#primaryButton:disabled {
+    background-color: #34394B;
+    color: #959BB0;
+}
+
+
+/* Course options button */
+
+QPushButton#menuButton {
+    background-color: transparent;
+    color: #B0B6CA;
+    border: none;
+    border-radius: 7px;
+    font-size: 24px;
+    font-weight: bold;
+}
+
+QPushButton#menuButton:hover {
+    background-color: #34394B;
+    color: #F4F4FF;
+}
+
+QPushButton#menuButton::menu-indicator {
+    image: none;
+    width: 0px;
+}
+
+/* Context menus */
+
+QMenu {
+    background-color: #252938;
+    color: #F4F4FF;
+    border: 1px solid #34394B;
+    border-radius: 8px;
+    padding: 6px;
+}
+
+QMenu::item {
+    padding: 10px 20px;
+    border-radius: 5px;
+}
+
+QMenu::item:selected {
+    background-color: #453467;
+    color: #FFFFFF;
+}
+
+QMenu::separator {
+    height: 1px;
+    background-color: #34394B;
+    margin: 5px 8px;
+}
+
+/* Status bar */
+
+QStatusBar {
+    background-color: #171A25;
+    color: #B0B6CA;
+    font-size: 12px;
+}
+
+QStatusBar::item {
+    border: none;
+}
+
+/* Synchronization dialog */
+
+QProgressDialog {
+    background-color: #171A25;
+    min-width: 360px;
+}
+
+/* Settings */
+
+QFrame#settingsCard {
+    background-color: #1C2030;
+    border: 1px solid #34394B;
+    border-radius: 12px;
+}
+
+QFrame#settingsCard QLabel {
+    background-color: transparent;
+    border: none;
+}
+
+QLabel#settingTitle {
+    color: #F4F4FF;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+QFrame#settingsCard QComboBox {
+    min-width: 150px;
+}
+
+QFrame#settingsCard QCheckBox::indicator {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+}
+
+QFrame#settingsCard QCheckBox::indicator:checked {
+    background-color: #8B5CF6;
+    border: 1px solid #8B5CF6;
+}

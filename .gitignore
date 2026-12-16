@@ -1,4 +1,25 @@
+# Python
 __pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments
+.venv/
+
+# Build artifacts
+build/
+dist/
+*.xpi
+
+# Local database
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Temporary development files
+gui-source.txt__pycache__/
 *.py[cod]
 .venv/
 venv/
