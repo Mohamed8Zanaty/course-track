@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS videos (
     title TEXT NOT NULL,
     duration_seconds INTEGER NOT NULL DEFAULT 0,
     watched_seconds INTEGER NOT NULL DEFAULT 0,
+    resume_seconds INTEGER NOT NULL DEFAULT 0,
     is_watched INTEGER NOT NULL DEFAULT 0,
     watched_at TEXT,
     PRIMARY KEY (id, playlist_id),
@@ -36,6 +37,11 @@ def connect(path=config.DB_PATH):
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA)
     columns = [r[1] for r in conn.execute("PRAGMA table_info(videos)")]
+    if "resume_seconds" not in columns:
+        conn.execute(
+            "ALTER TABLE videos ADD COLUMN resume_seconds INTEGER NOT NULL DEFAULT 0"
+        )
+        conn.commit()
     if "watched_seconds" not in columns:
         conn.execute(
             "ALTER TABLE videos ADD COLUMN watched_seconds INTEGER NOT NULL DEFAULT 0"
@@ -67,6 +73,7 @@ def _row_to_video(row) -> Video:
         duration_seconds=row["duration_seconds"],
         is_watched=bool(row["is_watched"]),
         watched_at=row["watched_at"],
+        resume_seconds=row["resume_seconds"],
     )
 
 def upsert_playlist(conn, playlist: Playlist, videos: list[dict]) -> None:
@@ -144,7 +151,7 @@ def set_watched(conn, playlist_id: str, position: int, watched: bool) -> bool:
         datetime.now(timezone.utc).isoformat() if watched else None
     )
     cur = conn.execute(
-        "UPDATE videos SET is_watched = ?, watched_at = ?"
+        "UPDATE videos SET is_watched = ?, watched_at = ?, resume_seconds = 0"
         " WHERE playlist_id = ? AND position = ?",
         (1 if watched else 0, watched_at, playlist_id, position),
     )

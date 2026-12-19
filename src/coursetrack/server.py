@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from . import db, youtube
 from .models import Playlist
 from .progress import summarize
@@ -23,7 +23,7 @@ class PlaybackEvent(BaseModel):
     video_id: str
     playlist_id: str | None = None
     title: str = ""
-    current_time: float = 0
+    current_time: float = Field(default=0, ge=0, lt=2**63, allow_inf_nan=False)
     duration: float = 0
     watched_seconds: int = 0
     is_finished: bool = False
@@ -31,6 +31,7 @@ class PlaybackEvent(BaseModel):
 @app.post("/api/playback")
 def playback(event: PlaybackEvent):
     conn = db.connect()
+
     try:
         if event.playlist_id:
             row = conn.execute(
@@ -39,35 +40,60 @@ def playback(event: PlaybackEvent):
             ).fetchone()
         else:
             row = conn.execute(
-            "SELECT * FROM videos WHERE id = ? ORDER BY position LIMIT 1",
-            (event.video_id,),
-        ).fetchone()
+                "SELECT * FROM videos WHERE id = ? ORDER BY position LIMIT 1",
+                (event.video_id,),
+            ).fetchone()
+
         if row is None:
-            return {"status": "ignored", "reason": "video not tracked"}
+            return {
+                "status": "ignored",
+                "reason": "video not tracked",
+            }
+
         playlist_id = row["playlist_id"]
-        position = row["position"]
+
+        # Preserve watched time
         old_watched = row["watched_seconds"] or 0
         new_watched = max(old_watched, event.watched_seconds)
 
+        # Check whether the video is completed
         finished = event.is_finished
+
         if event.duration > 0:
             if event.current_time / event.duration >= 0.9:
                 finished = True
+
             if new_watched / event.duration >= 0.9:
                 finished = True
 
+        completed = bool(finished or row["is_watched"])
+
+        # Save the latest playback position
+        resume = 0 if completed else int(event.current_time)
+
         conn.execute(
-            "UPDATE videos SET watched_seconds = ?, is_watched = ?"
-            " WHERE playlist_id = ? AND position = ?",
-            (new_watched, 1 if finished else row["is_watched"], playlist_id, position),
+            "UPDATE videos SET watched_seconds = ?, "
+            "is_watched = ?, resume_seconds = ? "
+            "WHERE playlist_id = ? AND id = ?",
+            (
+                new_watched,
+                int(completed),
+                resume,
+                playlist_id,
+                event.video_id,
+            ),
         )
+
         conn.commit()
+
         return {
             "status": "updated",
             "video_id": event.video_id,
             "watched_seconds": new_watched,
-            "is_watched": bool(finished or row["is_watched"])
+            "is_watched": completed,
+            "resume_seconds": resume,
         }
+
     finally:
         conn.close()
 
@@ -149,6 +175,10 @@ def status(video_id: str | None = None, playlist_id: str | None = None):
             if row is None:
                 return {"tracked": False, "video_id": video_id}
             playlist = db.get_playlist(conn, row["playlist_id"])
+
+            if playlist is None:
+                return {"tracked": False, "video_id": video_id}
+
             videos = db.get_videos(conn, row["playlist_id"])
             p = summarize(videos)
             current = next((v for v in videos if not v.is_watched), None)

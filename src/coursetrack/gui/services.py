@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from .. import db
 from ..models import Playlist, Video
 from ..progress import Progress, summarize
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 from .. import youtube
 
 
@@ -25,7 +25,25 @@ class CourseSummary:
 
 
 class CourseService:
+    @staticmethod
+    def video_url(playlist: Playlist, video: Video) -> str:
+        params = {"v": video.id}
 
+        if playlist.kind == "playlist":
+            params["list"] = playlist.id
+
+        with closing(db.connect()) as conn:
+            row = conn.execute(
+                "SELECT resume_seconds, is_watched FROM videos "
+                "WHERE playlist_id = ? AND id = ?",
+                (playlist.id, video.id),
+            ).fetchone()
+
+        if row and not row["is_watched"] and row["resume_seconds"] > 0:
+            params["t"] = f"{row['resume_seconds']}s"
+
+        return "https://www.youtube.com/watch?" + urlencode(params)
+    
     @staticmethod
     def get_courses() -> list[CourseSummary]:
         courses = []
@@ -53,7 +71,7 @@ class CourseService:
 
         return courses
 
-    
+
     @staticmethod
     def get_course_details(playlist_id: str):
         with closing(db.connect()) as conn:
@@ -83,7 +101,7 @@ class CourseService:
             if not updated:
                 raise ValueError("Video not found.")
 
-    
+
     @staticmethod
     def add_course(url: str, single=False):
         url = url.strip()
