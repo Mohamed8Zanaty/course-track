@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..services import CourseService
+from ..widgets.resume import position_bar, resume_label, update_position
 from ...progress import summarize, format_duration
 from PySide6.QtCore import QSize
 from ..icons import get_icon
@@ -250,7 +251,12 @@ class CourseDetailsPage(QWidget):
 
         layout.addWidget(checkbox)
         layout.addWidget(number)
-        layout.addWidget(title, 1)
+        bar = position_bar()
+        details = QVBoxLayout()
+        details.setSpacing(5)
+        details.addWidget(title)
+        details.addWidget(bar)
+        layout.addLayout(details, 1)
         layout.addWidget(duration)
         layout.addWidget(play)
 
@@ -258,6 +264,8 @@ class CourseDetailsPage(QWidget):
             row,
             title,
             checkbox,
+            duration,
+            bar,
         )
 
         return row
@@ -301,7 +309,7 @@ class CourseDetailsPage(QWidget):
         )
 
         if self.next_video:
-            self.continue_button.setText("Continue")
+            self.continue_button.setText(resume_label(self.next_video))
             self.continue_button.setIcon(
                 get_icon("play", "#FFFFFF")
             )
@@ -322,7 +330,8 @@ class CourseDetailsPage(QWidget):
 
     def update_lesson_styles(self):
         for video in self.videos:
-            row, title, _ = self.lesson_rows[video.position]
+            row, title, _, duration, bar = self.lesson_rows[video.position]
+            update_position(video, duration, bar)
 
             is_next = (
                 self.next_video is not None
@@ -361,6 +370,7 @@ class CourseDetailsPage(QWidget):
             return
 
         video.is_watched = watched
+        video.resume_seconds = 0
 
         self.update_progress()
         self.progress_changed.emit()
@@ -447,7 +457,7 @@ class CourseDetailsPage(QWidget):
             if old.is_watched != new.is_watched:
                 old.is_watched = new.is_watched
 
-                _, _, checkbox = self.lesson_rows[
+                _, _, checkbox, _, _ = self.lesson_rows[
                     old.position
                 ]
 
@@ -455,6 +465,13 @@ class CourseDetailsPage(QWidget):
                     checkbox.setChecked(new.is_watched)
 
                 changed = True
+
+            if old.resume_seconds != new.resume_seconds:
+                old.resume_seconds = new.resume_seconds
+                _, _, _, duration, bar = self.lesson_rows[old.position]
+                update_position(old, duration, bar)
+                if old is self.next_video:
+                    self.continue_button.setText(resume_label(old))
 
             old.watched_at = new.watched_at
 

@@ -1,32 +1,29 @@
-
-from urllib.parse import urlencode
-
 from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
-    QWidget,
     QFrame,
-    QLabel,
-    QPushButton,
-    QVBoxLayout,
-    QHBoxLayout,
     QGridLayout,
-    QScrollArea,
+    QHBoxLayout,
+    QLabel,
     QMessageBox,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
 )
 
-from ..widgets.stat_card import StatCard
-from ..widgets.course_card import CourseCard
-from ..services import CourseService
 from ...progress import format_duration
-
+from ..services import CourseService
+from ..widgets.course_card import CourseCard
+from ..widgets.stat_card import StatCard
+from ..widgets.resume import position_bar, resume_label, update_position
 
 
 class DashboardPage(QWidget):
     course_requested = Signal(str)
     sync_requested = Signal(str)
     remove_requested = Signal(str)
-    COLORS = [
+    COLORS = [  # noqa: RUF012
         "#A78BFA",
         "#60A5FA",
         "#34D399",
@@ -55,6 +52,7 @@ class DashboardPage(QWidget):
         root.addWidget(scroll)
 
         self.last_signature = None
+        self.resume_widgets = None
         self.refresh()
 
     def build_dashboard(self, courses):
@@ -122,6 +120,7 @@ class DashboardPage(QWidget):
             (c for c in active if c.next_video is not None),
             None,
         )
+        self.resume_widgets = None
 
         if next_course:
             section = QLabel("Continue learning")
@@ -203,6 +202,7 @@ class DashboardPage(QWidget):
         title.setWordWrap(True)
 
         video = course.next_video
+        assert video is not None
 
         subtitle = QLabel(
             f"Lesson {video.position}: {video.title}"
@@ -221,7 +221,11 @@ class DashboardPage(QWidget):
         info.addWidget(subtitle)
         info.addWidget(duration)
 
-        button = QPushButton("Continue")
+        bar = position_bar()
+        info.addWidget(bar)
+        button = QPushButton(resume_label(video))
+        update_position(video, duration, bar)
+        self.resume_widgets = (course.playlist.id, button, duration, bar)
         button.setObjectName("primaryButton")
 
         button.clicked.connect(
@@ -239,24 +243,16 @@ class DashboardPage(QWidget):
         if video is None:
             return
 
-        params = {"v": video.id}
-
-        if course.playlist.kind == "playlist":
-            params["list"] = course.playlist.id
-
-        url = (
-            "https://www.youtube.com/watch?"
-            + urlencode(params)
-        )
+        url = CourseService.video_url(course.playlist, video)
 
         if not QDesktopServices.openUrl(QUrl(url)):
             QMessageBox.warning(
                 self,
                 "CourseTrack",
-                "Could not open the browser.",
+                "Could not open YouTube.",
             )
 
-    
+
     def clear_layout(self, layout):
         while layout.count():
             item = layout.takeAt(0)
@@ -291,6 +287,12 @@ class DashboardPage(QWidget):
             return
 
         if signature == self.last_signature:
+            if self.resume_widgets:
+                key, button, duration, bar = self.resume_widgets
+                video = next((c.next_video for c in courses if c.playlist.id == key), None)
+                if video is not None:
+                    button.setText(resume_label(video))
+                    update_position(video, duration, bar)
             return
 
         self.clear_layout(self.layout)

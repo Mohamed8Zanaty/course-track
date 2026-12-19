@@ -19,3 +19,4 @@ class Video:
     duration_seconds: int = 0
     is_watched: bool = False
     watched_at: str | None = None
+    resume_seconds: int = 0
