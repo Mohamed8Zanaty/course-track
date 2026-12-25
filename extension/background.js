@@ -1,52 +1,95 @@
-// Background script: forwards playback to ct serve, queues it if the server is down
+const runtime = globalThis.browser ?? globalThis.chrome;
+const SERVER = "http://127.0.0.1:8765";
+
+let pipeline = Promise.resolve();
 
 async function getQueue() {
-  const data = await browser.storage.local.get("queue");
+  const data = await runtime.storage.local.get("queue");
   return data.queue || [];
 }
 
 async function setQueue(queue) {
-  await browser.storage.local.set({ queue });
+  await runtime.storage.local.set({ queue });
 }
 
 async function sendToServer(event) {
-  const res = await fetch("http://127.0.0.1:8765/api/playback", {
+  const res = await fetch(`${SERVER}/api/playback`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(event),
   });
+
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+
   const data = await res.json();
-  console.log("[coursetrack] server:", data);
+  console.log("[coursetrack]", data);
   return data;
 }
 
 async function flushQueue() {
   const queue = await getQueue();
-  if (queue.length === 0) return;
-  console.log(`[coursetrack] flushing ${queue.length} queued events`);
-  const remaining = [];
-  for (const event of queue) {
+
+  while (queue.length) {
     try {
-      await sendToServer(event);
-    } catch (err) {
-      // Server went down again, keep the rest for later
-      remaining.push(event);
+      await sendToServer(queue[0]);
+      queue.shift();
+      await setQueue(queue);
+    } catch {
+      break;
     }
   }
-  await setQueue(remaining);
-  console.log(`[coursetrack] queue after flush: ${remaining.length} left`);
 }
 
-browser.runtime.onMessage.addListener(async (msg) => {
-  if (msg.type !== "playback") return;
-  // First, try to send anything we queued earlier
+async function handlePlayback(event) {
+  const queue = await getQueue();
+
+  queue.push(event);
+  await setQueue(queue);
   await flushQueue();
-  try {
-    await sendToServer(msg.event);
-  } catch (err) {
-    console.log("[coursetrack] server not reachable, queuing playback:", err.message);
-    const queue = await getQueue();
-    queue.push(msg.event);
-    await setQueue(queue);
+}
+
+async function getStatus(msg) {
+  const params = new URLSearchParams({
+    video_id: msg.video_id,
+  });
+
+  if (msg.playlist_id) {
+    params.set("playlist_id", msg.playlist_id);
   }
-});
+
+  try {
+    const res = await fetch(
+      `${SERVER}/api/status?${params}`
+    );
+
+    if (!res.ok) return null;
+
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+runtime.runtime.onMessage.addListener(
+  (msg, sender, sendResponse) => {
+    if (msg.type === "status") {
+      getStatus(msg).then(sendResponse);
+      return true;
+    }
+
+    if (msg.type === "playback") {
+      pipeline = pipeline
+        .catch(console.error)
+        .then(() => handlePlayback(msg.event));
+
+      pipeline.then(
+        () => sendResponse({ ok: true }),
+        () => sendResponse({ ok: false })
+      );
+
+      return true;
+    }
+  }
+);

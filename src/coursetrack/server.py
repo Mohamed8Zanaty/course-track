@@ -1,3 +1,5 @@
+import time
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -27,12 +29,22 @@ class PlaybackEvent(BaseModel):
     duration: float = 0
     watched_seconds: int = 0
     is_finished: bool = False
+    preserve_resume: bool = False
+    session_id: str | None = None
+    source: str = "legacy"
+    is_playing: bool = False
+    event_seq: int = Field(default=0, ge=0, lt=2**63)
+    event_timestamp: float | None = Field(
+        default=None, ge=0, allow_inf_nan=False
+    )
 
 @app.post("/api/playback")
 def playback(event: PlaybackEvent):
     conn = db.connect()
 
     try:
+        conn.execute("BEGIN IMMEDIATE")
+
         if event.playlist_id:
             row = conn.execute(
                 "SELECT * FROM videos WHERE id = ? AND playlist_id = ?",
@@ -52,9 +64,126 @@ def playback(event: PlaybackEvent):
 
         playlist_id = row["playlist_id"]
 
+        now = time.time()
+        event_at = (
+            event.event_timestamp
+            if event.event_timestamp is not None
+            else now
+        )
+
+        if (
+            event_at > now + 5
+            or event_at < row["last_event_at"]
+        ):
+            return {
+                "status": "ignored",
+                "reason": "stale or invalid event",
+                "watched_seconds": row["watched_seconds"],
+                "resume_seconds": row["resume_seconds"],
+            }
+
         # Preserve watched time
         old_watched = row["watched_seconds"] or 0
         new_watched = max(old_watched, event.watched_seconds)
+
+        if event.session_id:
+            now = time.time()
+            key = (event.video_id, playlist_id)
+            session_key = (event.session_id, *key)
+
+            session = conn.execute(
+                """
+                SELECT watched_seconds, last_event_seq
+                FROM playback_sessions
+                WHERE session_id = ?
+                AND video_id = ? AND playlist_id = ?
+                """,
+                session_key,
+            ).fetchone()
+
+            if (
+                session
+                and event.event_seq
+                and event.event_seq <= session["last_event_seq"]
+            ):
+                return {
+                    "status": "ignored",
+                    "reason": "duplicate or out-of-order event",
+                    "watched_seconds": old_watched,
+                    "resume_seconds": row["resume_seconds"],
+                }
+
+            previous = session["watched_seconds"] if session else 0
+            current = max(previous, event.watched_seconds, 0)
+            delta = current - previous
+
+            active = conn.execute(
+                """
+                SELECT session_id, updated_at FROM playback_active
+                WHERE video_id = ? AND playlist_id = ?
+                """,
+                key,
+            ).fetchone()
+
+            conflict = (
+                active is not None
+                and active["session_id"] != event.session_id
+                and now - active["updated_at"] < 25
+            )
+
+            conn.execute(
+                """
+                INSERT INTO playback_sessions
+                    (session_id, source, video_id, playlist_id,
+                     watched_seconds, updated_at, last_event_seq)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(session_id, video_id, playlist_id)
+                DO UPDATE SET
+                    watched_seconds = excluded.watched_seconds,
+                    updated_at = excluded.updated_at,
+                    last_event_seq = MAX(
+                        last_event_seq, excluded.last_event_seq
+                    )
+                """,
+                (
+                    event.session_id, event.source,
+                    *key, current, now, event.event_seq
+                ),
+            )
+
+            if conflict:
+                conn.commit()
+                return {
+                    "status": "ignored",
+                    "reason": "another player is active",
+                    "watched_seconds": old_watched,
+                    "resume_seconds": row["resume_seconds"],
+                }
+
+            new_watched = old_watched + delta
+
+            if event.is_playing and now - event_at < 25:
+                conn.execute(
+                    """
+                    INSERT INTO playback_active
+                        (video_id, playlist_id, session_id, updated_at)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT(video_id, playlist_id)
+                    DO UPDATE SET
+                        session_id = excluded.session_id,
+                        updated_at = excluded.updated_at
+                    """,
+                    (*key, event.session_id, event_at),
+                )
+            else:
+                conn.execute(
+                    """
+                    DELETE FROM playback_active
+                    WHERE video_id = ? AND playlist_id = ?
+                    AND session_id = ?
+                    """,
+                    (*key, event.session_id),
+                )
 
         # Check whether the video is completed
         finished = event.is_finished
@@ -69,16 +198,23 @@ def playback(event: PlaybackEvent):
         completed = bool(finished or row["is_watched"])
 
         # Save the latest playback position
-        resume = 0 if completed else int(event.current_time)
+        if completed:
+            resume = 0
+        elif event.preserve_resume:
+            resume = row["resume_seconds"] or 0
+        else:
+            resume = int(event.current_time)
 
         conn.execute(
             "UPDATE videos SET watched_seconds = ?, "
-            "is_watched = ?, resume_seconds = ? "
+            "is_watched = ?, resume_seconds = ?, "
+            "last_event_at = ? "
             "WHERE playlist_id = ? AND id = ?",
             (
                 new_watched,
                 int(completed),
                 resume,
+                event_at,
                 playlist_id,
                 event.video_id,
             ),
@@ -189,6 +325,7 @@ def status(video_id: str | None = None, playlist_id: str | None = None):
                 "position": row["position"],
                 "duration_seconds": row["duration_seconds"],
                 "watched_seconds": row["watched_seconds"] or 0,
+                "resume_seconds": row["resume_seconds"] or 0,
                 "is_watched": bool(row["is_watched"]),
                 "playlist_id": playlist.id,
                 "playlist_title": playlist.title,

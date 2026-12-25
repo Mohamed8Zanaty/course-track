@@ -248,5 +248,24 @@ def serve(host: str = "127.0.0.1", port: int = 8765):
     console.print("Press Ctrl+C to stop.")
     uvicorn.run(fastapi_app, host=host, port=port)
 
+
+@app.command()
+def track(
+    player: str = typer.Option("streamtube", "--player"),
+    server: str = typer.Option(
+        "http://127.0.0.1:8765", "--server"
+    ),
+    verbose: bool = typer.Option(False, "--verbose", "-v"),
+):
+    """Track playback from an external MPRIS player."""
+    from .player_tracker import PlayerTracker
+
+    PlayerTracker(
+        player=player,
+        server=server,
+        verbose=verbose,
+    ).run()
+
+
 if __name__ == "__main__":
     app()

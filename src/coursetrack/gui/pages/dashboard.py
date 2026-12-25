@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 
 from ...progress import format_duration
 from ..services import CourseService
+from ...player_launcher import open_streamtube
 from ..widgets.course_card import CourseCard
 from ..widgets.stat_card import StatCard
 from ..widgets.resume import position_bar, resume_label, update_position
@@ -245,11 +246,11 @@ class DashboardPage(QWidget):
 
         url = CourseService.video_url(course.playlist, video)
 
-        if not QDesktopServices.openUrl(QUrl(url)):
+        if not open_streamtube(url):
             QMessageBox.warning(
                 self,
                 "CourseTrack",
-                "Could not open YouTube.",
+                "Could not launch StreamTube. Check its executable path.",
             )
 
 

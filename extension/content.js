@@ -1,119 +1,184 @@
+const runtime = globalThis.browser ?? globalThis.chrome;
+
+let sessionId = crypto.randomUUID();
+let currentVideoId = null;
+let currentPlaylistId = null;
 let watchedSeconds = 0;
 let lastTime = 0;
-let currentVideoId = null;
+let lastSample = performance.now();
+let lastEvent = null;
+let savedResume = null;
+let resumeUnlocked = false;
+let hasPlayed = false;
 
 function getVideoId() {
-  const params = new URLSearchParams(location.search);
-  return params.get("v");
+  return new URLSearchParams(location.search).get("v");
+}
+
+function getPlaylistId() {
+  return new URLSearchParams(location.search).get("list");
 }
 
 function isAdPlaying() {
   return document.querySelector(".ad-showing") !== null;
 }
 
-function logCurrentVideo() {
-  const videoId = getVideoId();
-  // New video? Reset the counter right away, don't wait for timeupdate
-  if (videoId !== currentVideoId) {
-    currentVideoId = videoId;
-    watchedSeconds = 0;
-    const v = document.querySelector("video");
-    lastTime = v ? v.currentTime : 0;
+function emit(event) {
+  runtime.runtime.sendMessage({
+    type: "playback",
+    event,
+  }).catch(console.error);
+}
+
+function finishSession() {
+  if (lastEvent) {
+    emit({ ...lastEvent, is_playing: false });
   }
-  const video = document.querySelector("video");
-  console.log("[coursetrack] video:", videoId,
-    "| ad:", isAdPlaying(),
-    "| duration:", video ? video.duration : "no video yet",
-    "| currentTime:", video ? video.currentTime : "-",
-    "| watched:", Math.round(watchedSeconds), "s");
+  lastEvent = null;
+}
+
+function syncSession(video) {
+  const videoId = getVideoId();
+  const playlistId = getPlaylistId();
+
+  if (
+    videoId === currentVideoId &&
+    playlistId === currentPlaylistId
+  ) return;
+
+  finishSession();
+
+  sessionId = crypto.randomUUID();
+  currentVideoId = videoId;
+  currentPlaylistId = playlistId;
+  watchedSeconds = 0;
+  lastTime = video.currentTime;
+  lastSample = performance.now();
+  savedResume = null;
+  resumeUnlocked = false;
+  hasPlayed = false;
+
+  const requestedSession = sessionId;
+
+  runtime.runtime.sendMessage({
+    type: "status",
+    video_id: videoId,
+    playlist_id: playlistId,
+  }).then(status => {
+    if (requestedSession !== sessionId) return;
+    if (!status?.tracked) return;
+
+    savedResume = status.resume_seconds || 0;
+    resumeUnlocked =
+      savedResume === 0 ||
+      video.currentTime >= savedResume;
+  }).catch(console.error);
 }
 
 function sendPlayback(forceFinished = false) {
   const video = document.querySelector("video");
-  if (!video || isAdPlaying()) return;
-  const videoId = getVideoId();
-  const duration = video.duration || 0;
-  const isFinished = forceFinished || (duration > 0 &&
-    (video.currentTime / duration >= 0.9 || watchedSeconds / duration >= 0.9));
 
-  browser.runtime.sendMessage({
-    type: "playback",
-    event: {
-      video_id: videoId,
-      playlist_id: new URLSearchParams(location.search).get("list") || null,
-      title: document.title.replace(" - YouTube", ""),
-      current_time: Math.round(video.currentTime),
-      duration: Math.round(duration),
-      watched_seconds: Math.round(watchedSeconds),
-      is_finished: isFinished,
-    },
-  });
+  if (!video || isAdPlaying()) return;
+
+  syncSession(video);
+
+  if (!currentVideoId) return;
+
+  const duration = video.duration;
+
+  if (!Number.isFinite(duration) || duration <= 0) return;
+
+  lastEvent = {
+    session_id: sessionId,
+    source: "browser",
+    is_playing: !video.paused && !video.ended,
+    video_id: currentVideoId,
+    playlist_id: currentPlaylistId,
+    title: document.title.replace(" - YouTube", ""),
+    current_time: Math.round(video.currentTime),
+    duration: Math.round(duration),
+    watched_seconds: Math.round(watchedSeconds),
+    preserve_resume: !resumeUnlocked,
+    is_finished: forceFinished ||
+      video.currentTime / duration >= 0.9 ||
+      watchedSeconds / duration >= 0.9,
+  };
+
+  emit(lastEvent);
 }
 
 function watchVideoElement() {
   const video = document.querySelector("video");
-  if (!video) return;
-  if (video.dataset.ctWatched) return;
+
+  if (!video || video.dataset.ctWatched) return;
+
   video.dataset.ctWatched = "1";
 
-  video.addEventListener("loadedmetadata", logCurrentVideo);
-  video.addEventListener("durationchange", logCurrentVideo);
+  syncSession(video);
 
   video.addEventListener("timeupdate", () => {
-    // Read the current element fresh, not the one from when we attached
-    const v = document.querySelector("video");
-    if (!v) return;
-    const videoId = getVideoId();
-    if (videoId !== currentVideoId) {
-      currentVideoId = videoId;
-      watchedSeconds = 0;
-      lastTime = v.currentTime;
-      return;
-    }
-    if (!v.paused && !isAdPlaying()) {
-      const delta = v.currentTime - lastTime;
-      if (delta > 0 && delta < 2) {
+    if (video !== document.querySelector("video")) return;
+
+    syncSession(video);
+
+    const now = performance.now();
+    const elapsed = (now - lastSample) / 1000;
+    const delta = video.currentTime - lastTime;
+    const limit = elapsed * 2.1 + 0.5;
+
+    if (!video.paused && !video.seeking && !isAdPlaying()) {
+      if (delta > 0 && delta <= limit) {
         watchedSeconds += delta;
+        hasPlayed = true;
+      }
+
+      if (
+        savedResume !== null &&
+        hasPlayed &&
+        video.currentTime >= savedResume
+      ) {
+        resumeUnlocked = true;
       }
     }
-    lastTime = v.currentTime;
+
+    lastTime = video.currentTime;
+    lastSample = now;
   });
 
-  video.addEventListener("ended", () => {
-    console.log("[coursetrack] video ended, sending final playback");
-    sendPlayback(true);
+  video.addEventListener("seeking", () => {
+    if (hasPlayed && !isAdPlaying()) {
+      resumeUnlocked = true;
+    }
+
+    lastTime = video.currentTime;
+    lastSample = performance.now();
   });
 
-  video.addEventListener("pause", () => {
-    console.log("[coursetrack] paused, sending playback");
+  video.addEventListener("seeked", () => {
+    lastTime = video.currentTime;
+    lastSample = performance.now();
     sendPlayback();
   });
+
+  video.addEventListener("playing", () => {
+    lastTime = video.currentTime;
+    lastSample = performance.now();
+    sendPlayback();
+  });
+
+  video.addEventListener("pause", () => sendPlayback());
+  video.addEventListener("ended", () => sendPlayback(true));
 }
 
-// Re-attach every 2 seconds, in case YouTube swapped the <video> element
 setInterval(watchVideoElement, 2000);
-
-// Send progress every 10 seconds
-setInterval(() => {
-  const video = document.querySelector("video");
-  if (!video) return;
-  console.log("[coursetrack] progress:",
-    "video:", getVideoId(),
-    "| watched:", Math.round(watchedSeconds), "s",
-    "| currentTime:", Math.round(video.currentTime),
-    "| duration:", Math.round(video.duration),
-    "| paused:", video.paused,
-    "| ad:", isAdPlaying());
-  sendPlayback();
-}, 10000);
-
-logCurrentVideo();
-watchVideoElement();
+setInterval(sendPlayback, 10000);
 
 window.addEventListener("yt-navigate-finish", () => {
-  console.log("[coursetrack] yt-navigate-finish, new URL:", location.href);
-  setTimeout(() => {
-    logCurrentVideo();
-    watchVideoElement();
-  }, 1000);
+  watchVideoElement();
+  sendPlayback();
 });
+
+window.addEventListener("pagehide", finishSession);
+
+watchVideoElement();
+sendPlayback();

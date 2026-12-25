@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..services import CourseService
+from ...player_launcher import open_streamtube
 from ..widgets.resume import position_bar, resume_label, update_position
 from ...progress import summarize, format_duration
 from PySide6.QtCore import QSize
@@ -380,21 +381,13 @@ class CourseDetailsPage(QWidget):
             self.open_video(self.next_video)
 
     def open_video(self, video):
-        params = {"v": video.id}
+        url = CourseService.video_url(self.playlist, video)
 
-        if self.playlist.kind == "playlist":
-            params["list"] = self.playlist.id
-
-        url = (
-            "https://www.youtube.com/watch?"
-            + urlencode(params)
-        )
-
-        if not QDesktopServices.openUrl(QUrl(url)):
+        if not open_streamtube(url):
             QMessageBox.warning(
                 self,
                 "CourseTrack",
-                "Could not open the browser.",
+                "Could not launch StreamTube. Check its executable path.",
             )
 
 

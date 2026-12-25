@@ -28,6 +28,31 @@ CREATE TABLE IF NOT EXISTS videos (
 );
 CREATE INDEX IF NOT EXISTS idx_videos_playlist
     ON videos (playlist_id, position);
+
+CREATE TABLE IF NOT EXISTS playback_sessions (
+    session_id TEXT NOT NULL,
+    source TEXT NOT NULL,
+    video_id TEXT NOT NULL,
+    playlist_id TEXT NOT NULL,
+    watched_seconds INTEGER NOT NULL DEFAULT 0,
+    updated_at REAL NOT NULL,
+    PRIMARY KEY (session_id, video_id, playlist_id),
+    FOREIGN KEY (video_id, playlist_id)
+        REFERENCES videos(id, playlist_id)
+        ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS playback_active (
+    video_id TEXT NOT NULL,
+    playlist_id TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    updated_at REAL NOT NULL,
+    PRIMARY KEY (video_id, playlist_id),
+    FOREIGN KEY (video_id, playlist_id)
+        REFERENCES videos(id, playlist_id)
+        ON DELETE CASCADE
+);
+
 """
 
 def connect(path=config.DB_PATH):
@@ -53,6 +78,29 @@ def connect(path=config.DB_PATH):
             "ALTER TABLE playlists ADD COLUMN kind TEXT NOT NULL DEFAULT 'playlist'"
         )
         conn.commit()
+    columns = [
+        r[1] for r in conn.execute("PRAGMA table_info(videos)")
+    ]
+
+    if "last_event_at" not in columns:
+        conn.execute(
+            "ALTER TABLE videos ADD COLUMN "
+            "last_event_at REAL NOT NULL DEFAULT 0"
+        )
+
+    columns = [
+        r[1] for r in conn.execute(
+            "PRAGMA table_info(playback_sessions)"
+        )
+    ]
+
+    if "last_event_seq" not in columns:
+        conn.execute(
+            "ALTER TABLE playback_sessions ADD COLUMN "
+            "last_event_seq INTEGER NOT NULL DEFAULT 0"
+        )
+
+    conn.commit()
     return conn
 
 def _row_to_playlist(row) -> Playlist:
